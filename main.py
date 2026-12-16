@@ -1,20 +1,38 @@
-from fastapi import FastAPI
-from schemas import Priority, TaskCreateRequest, TaskStatus
+from fastapi import FastAPI, HTTPException, Query, status
+from pydantic import BaseModel
 
-app = FastAPI(title="Task Creation API")
-
-
-@app.get("/tasks/options")
-async def get_task_options():
-    return {
-        "statuses": {name: member.value for name, member in TaskStatus.__members__.items()},
-        "priorities": {name: member.value for name, member in Priority.__members__.items()},
-    }
+app = FastAPI()
 
 
-@app.post("/tasks")
-async def create_task(task: TaskCreateRequest):
-    return {
-        "message": "Task created successfully",
-        "task": task,
-    }
+class BookModel(BaseModel):
+    id: int
+    title: str
+    author: str
+    pages: int
+    is_available: bool
+
+
+class BookListResponse(BaseModel):
+    books: list[BookModel]
+
+
+BOOKS = [
+    BookModel(id=1, title="1984", author="George Orwell", pages=328, is_available=True),
+    BookModel(id=2, title="Clean Code", author="Robert C. Martin", pages=464, is_available=True),
+    BookModel(id=3, title="Dune", author="Frank Herbert", pages=688, is_available=False),
+]
+
+
+@app.get("/books", response_model=BookListResponse)
+def get_books(available: bool | None = Query(default=None)):
+    if available is None:
+        return {"books": BOOKS}
+    return {"books": [b for b in BOOKS if b.is_available == available]}
+
+
+@app.get("/books/{book_id}", response_model=BookModel)
+def get_book_details(book_id: int):
+    for book in BOOKS:
+        if book.id == book_id:
+            return book
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Book not found")
